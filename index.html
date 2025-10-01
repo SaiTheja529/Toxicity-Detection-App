@@ -1,0 +1,486 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Toxicity Guard — Reporter (HTML)</title>
+  <style>
+    /* (same CSS as before — omitted here for brevity in the snippet) */
+    /* Copy your original CSS block here unchanged */
+    /* ===== Reset & base ===== */
+    :root{ --bg-1:#0f1724; --glass:rgba(255,255,255,0.06); --glass-2:rgba(255,255,255,0.04); --accent-1:#6366f1; --accent-2:#7c3aed; --good:#10b981; --bad:#ef4444; --text:#e6eef8; --muted:rgba(230,238,248,0.6); --card-radius:18px; --shadow-lg:0 10px 30px rgba(2,6,23,0.7); }
+    *{box-sizing:border-box} html,body{height:100%} body{margin:0;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial;background:radial-gradient(1200px 600px at 10% 10%, rgba(124,58,237,0.12), transparent 6%),radial-gradient(900px 400px at 95% 90%, rgba(99,102,241,0.08), transparent 8%),linear-gradient(180deg,var(--bg-1), #071028);color:var(--text);-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;padding:28px;display:flex;align-items:center;justify-content:center;gap:20px;}
+    .card{width:min(980px,96%);background:linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.02));border-radius:var(--card-radius);padding:22px;position:relative;box-shadow:var(--shadow-lg);border:1px solid rgba(255,255,255,0.06);overflow:visible;}
+    .decor{position:absolute;border-radius:50%;filter: blur(36px);pointer-events:none;z-index:0}.decor.a{width:140px;height:140px;left:-60px;top:-60px;background:rgba(124,58,237,0.18)}.decor.b{width:240px;height:240px;right:-80px;bottom:-80px;background:rgba(56,189,248,0.06)}
+    header h1{margin:0;font-size:20px;letter-spacing:-0.2px} header p{margin:4px 0 0 0;color:var(--muted);font-size:13px}
+    .top-row{display:flex;gap:16px;align-items:center;justify-content:space-between;position:relative;z-index:2}
+    .threshold{display:flex;gap:10px;align-items:center;font-size:13px;color:var(--muted)}
+    .threshold .bar{width:180px;height:10px;border-radius:999px;background:rgba(255,255,255,0.04);overflow:hidden}
+    .threshold .bar>i{display:block;height:100%;background:linear-gradient(90deg,var(--accent-1),var(--accent-2));border-radius:999px}
+    form{margin-top:14px;display:grid;gap:12px;position:relative;z-index:2}
+    textarea{width:100%;min-height:120px;resize:vertical;background:rgba(255,255,255,0.025);border:1px solid rgba(255,255,255,0.04);padding:12px 14px;color:var(--text);border-radius:12px;font-size:14px}
+    label{font-size:13px;color:var(--muted);display:block}.row-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;align-items:start} input[type="file"]{width:100%}
+    .preview{min-height:64px;border-radius:10px;padding:8px;border:1px dashed rgba(255,255,255,0.03);background:rgba(255,255,255,0.02);display:flex;align-items:center;justify-content:center}
+    .preview img,.preview video{max-height:120px;max-width:100%;border-radius:8px;display:block}
+    .actions{display:flex;gap:10px;align-items:center;margin-top:6px}.btn{border:0;padding:10px 14px;border-radius:12px;font-weight:600;cursor:pointer;display:inline-flex;gap:8px;align-items:center;transition:transform .12s ease, box-shadow .12s ease}.btn:active{transform:translateY(1px)}.btn.send{background:linear-gradient(90deg,var(--accent-1),var(--accent-2));color:white;box-shadow:0 8px 30px rgba(99,102,241,0.14)}.btn.reset{background:rgba(255,255,255,0.03);color:var(--muted)}
+    .progress{height:8px;background:rgba(255,255,255,0.04);border-radius:999px;overflow:hidden;width:210px}.progress>b{display:block;height:100%;width:0%;background:linear-gradient(90deg,var(--accent-1),var(--accent-2));transition:width .18s linear}
+    .result-badge{display:flex;gap:12px;align-items:center}.score-circle{width:46px;height:46px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-weight:700;color:white;font-size:14px}.score-good{background:linear-gradient(90deg, rgba(16,185,129,0.9), rgba(34,197,94,0.9))}.score-bad{background:linear-gradient(90deg, rgba(239,68,68,0.95), rgba(220,38,38,0.95))}
+    .content-wrap{margin-top:16px;border-radius:12px;overflow:hidden;border:1px solid rgba(255,255,255,0.03);position:relative}.content-inner{padding:16px;transition:filter .22s ease, transform .22s ease;background:linear-gradient(180deg, rgba(255,255,255,0.015), rgba(255,255,255,0.01))}
+    .content-inner.blurred{filter:blur(6px) grayscale(.06);transform:scale(1.005)} .content-inner .msg{white-space:pre-wrap;color:var(--text)}
+    .overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.45);backdrop-filter:blur(6px);z-index:5}.overlay .panel{background:linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0.02));border-radius:12px;padding:14px;text-align:center;border:1px solid rgba(255,255,255,0.05);max-width:360px}.overlay .panel .small{font-size:13px;color:var(--muted);margin-top:6px}
+    .toast{position:fixed;right:18px;bottom:18px;background:linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.02));padding:12px 14px;border-radius:10px;border:1px solid rgba(255,255,255,0.06);display:flex;gap:10px;align-items:flex-start;box-shadow:0 8px 32px rgba(2,6,23,0.6)}.toast .icon{width:36px;height:36px;border-radius:999px;display:flex;align-items:center;justify-content:center;color:white;font-weight:700}.toast .icon.bad{background:linear-gradient(90deg,var(--bad),#b91c1c)}.toast .body{font-size:13px;color:var(--text)}.footer{margin-top:12px;font-size:12px;color:var(--muted);text-align:center}
+    @media (max-width:820px){ .row-3{grid-template-columns:1fr} .threshold .bar{width:120px} .progress{width:140px} }
+  </style>
+</head>
+<body>
+
+  <div class="card" role="region" aria-label="Toxicity reporter">
+    <div class="decor a" aria-hidden="true"></div>
+    <div class="decor b" aria-hidden="true"></div>
+
+    <div class="top-row">
+      <div>
+        <header>
+          <h1>Toxicity Guard</h1>
+          <p>Submit message, screenshot or video — we'll score it and protect viewers.</p>
+        </header>
+      </div>
+
+      <div class="threshold" aria-hidden="true">
+        <div style="font-size:13px;color:var(--muted)">Threshold</div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <div class="bar" title="Threshold">
+            <i id="thresholdFill"></i>
+          </div>
+          <div style="font-weight:600;color:var(--muted)" id="thresholdPct">70%</div>
+        </div>
+      </div>
+    </div>
+
+    <form id="reportForm" autocomplete="off" novalidate>
+      <label for="msg">Message</label>
+      <textarea id="msg" placeholder="Type your message here..." aria-label="Message text"></textarea>
+
+      <div class="row-3">
+        <div>
+          <label for="img">Screenshot (image)</label>
+          <input id="img" type="file" accept="image/*" />
+        </div>
+
+        <div>
+          <label for="vid">Video (optional)</label>
+          <input id="vid" type="file" accept="video/*" />
+        </div>
+
+        <div>
+          <label>Preview</label>
+          <div class="preview" id="preview">No media selected</div>
+        </div>
+      </div>
+
+      <div class="actions" style="margin-top:8px">
+        <button type="button" class="btn send" id="sendBtn" title="Send for scoring">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" style="transform:translateY(-1px)"><path d="M22 2L11 13" stroke="white" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M22 2L15 22L11 13L2 9L22 2Z" stroke="white" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span id="sendLabel">Send for scoring</span>
+        </button>
+
+        <button type="button" class="btn reset" id="resetBtn">Reset</button>
+
+        <div style="margin-left:auto; display:flex; align-items:center; gap:10px;">
+          <div class="progress" aria-hidden="true"><b id="progressBar"></b></div>
+        </div>
+      </div>
+
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px;">
+        <div id="resultArea" class="result-badge" aria-live="polite"></div>
+        <div style="font-size:12px;color:var(--muted)">Tip: Backend returns JSON <code style="background:rgba(255,255,255,0.02); padding:2px 6px; border-radius:6px;">{ "score": 0.85 }</code></div>
+      </div>
+    </form>
+
+    <div class="content-wrap" id="contentWrap">
+      <div class="content-inner" id="contentInner">
+        <div class="msg" id="displayMsg">No message to display</div>
+        <div id="displayMedia" style="margin-top:10px"></div>
+      </div>
+
+      <!-- overlay shown when content is toxic -->
+      <div class="overlay" id="overlay" style="display:none" role="alert" aria-live="assertive">
+        <div class="panel">
+          <div style="font-weight:700;color:var(--bad)">Content flagged as toxic</div>
+          <div class="small" id="overlayScore">Score: 85%</div>
+          <div style="margin-top:10px; display:flex; gap:8px; justify-content:center;">
+            <button class="btn reset" id="requestReviewBtn">Request review</button>
+            <button class="btn reset" id="removeMediaBtn">Remove media</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer">
+      <label style="display:inline-flex; gap:8px; align-items:center; font-size:13px; color:var(--muted); margin-right:12px;">
+        <input type="checkbox" id="mockToggle" /> Use mock response (local test)
+      </label>
+      <span style="display:block; margin-top:6px">Backend URL:
+      <code id="backendUrl" style="background:rgba(255,255,255,0.02); padding:2px 6px; border-radius:6px;">/api/toxicity</code>
+      </span>
+    </div>
+  </div>
+
+  <!-- toast container -->
+  <div id="toastRoot" aria-live="polite" style="position:fixed; right:18px; bottom:18px;"></div>
+
+<script>
+  (function(){
+    // ===== CONFIG =====
+    let backendUrl = "http://localhost:8000/api/toxicity";   // change this to your backend
+    let threshold = 0.7;               // toxic threshold (0..1)
+    const msgEl = document.getElementById('msg');
+    const imgInput = document.getElementById('img');
+    const vidInput = document.getElementById('vid');
+    const preview = document.getElementById('preview');
+    const sendBtn = document.getElementById('sendBtn');
+    const sendLabel = document.getElementById('sendLabel');
+    const resetBtn = document.getElementById('resetBtn');
+    const progressBar = document.getElementById('progressBar');
+    const resultArea = document.getElementById('resultArea');
+    const contentInner = document.getElementById('contentInner');
+    const displayMsg = document.getElementById('displayMsg');
+    const displayMedia = document.getElementById('displayMedia');
+    const overlay = document.getElementById('overlay');
+    const overlayScore = document.getElementById('overlayScore');
+    const requestReviewBtn = document.getElementById('requestReviewBtn');
+    const removeMediaBtn = document.getElementById('removeMediaBtn');
+    const mockToggle = document.getElementById('mockToggle');
+    const backendUrlDisplay = document.getElementById('backendUrl');
+    const thresholdFill = document.getElementById('thresholdFill');
+    const thresholdPct = document.getElementById('thresholdPct');
+    const toastRoot = document.getElementById('toastRoot');
+
+    backendUrlDisplay.textContent = backendUrl;
+    thresholdFill.style.width = Math.round(threshold*100) + '%';
+    thresholdPct.textContent = Math.round(threshold*100) + '%';
+
+    // ===== state =====
+    let lastScore = null;
+    let lastLabel = null;
+    let currentImageFile = null;
+    let currentVideoFile = null;
+
+    // ===== helpers =====
+    function showToast({title, text, type='info', duration=4500}){
+      const container = document.createElement('div');
+      container.className = 'toast';
+      container.style.opacity = '0';
+      container.innerHTML = `
+        <div class="icon ${type==='bad' ? 'bad' : ''}">${type==='bad' ? '!' : 'i'}</div>
+        <div class="body"><div style="font-weight:600">${title}</div><div style="font-size:13px;color:var(--muted)">${text || ''}</div></div>
+      `;
+      toastRoot.appendChild(container);
+      // fade in
+      requestAnimationFrame(()=> container.style.opacity = '1');
+      setTimeout(()=>{
+        container.style.opacity = '0';
+        setTimeout(()=> container.remove(), 300);
+      }, duration);
+    }
+
+    function clearPreview(){
+      preview.innerHTML = 'No media selected';
+      displayMedia.innerHTML = '';
+      currentImageFile = null;
+      currentVideoFile = null;
+    }
+
+    function setPreviewFromFiles(imgFile, vidFile){
+      preview.innerHTML = '';
+      displayMedia.innerHTML = '';
+      if(imgFile){
+        const url = URL.createObjectURL(imgFile);
+        const img = document.createElement('img');
+        img.src = url;
+        img.alt = 'Screenshot preview';
+        preview.appendChild(img);
+
+        const big = document.createElement('img');
+        big.src = url;
+        big.alt = 'Submitted image';
+        big.style.maxHeight = '240px';
+        big.style.borderRadius = '10px';
+        displayMedia.appendChild(big);
+
+        currentImageFile = imgFile;
+      } else if(vidFile){
+        const url = URL.createObjectURL(vidFile);
+        const v = document.createElement('video');
+        v.src = url;
+        v.controls = true;
+        v.style.maxHeight = '140px';
+        preview.appendChild(v);
+
+        const bigv = document.createElement('video');
+        bigv.src = url;
+        bigv.controls = true;
+        bigv.style.maxHeight = '360px';
+        displayMedia.appendChild(bigv);
+
+        currentVideoFile = vidFile;
+      } else {
+        preview.innerHTML = 'No media selected';
+      }
+    }
+
+    function renderResultBadge(score, label){
+      resultArea.innerHTML = '';
+      if (score === null || score === undefined) return;
+      const pct = Math.round(score * 100);
+      const circle = document.createElement('div');
+      circle.className = 'score-circle ' + (score >= threshold ? 'score-bad' : 'score-good');
+      circle.textContent = pct + '%';
+      const info = document.createElement('div');
+      info.innerHTML = `<div style="font-weight:600">${label || (score>=threshold ? 'Toxic' : 'Safe')}</div><div style="font-size:12px;color:var(--muted)">Model score</div>`;
+      resultArea.appendChild(circle);
+      resultArea.appendChild(info);
+    }
+
+    // ===== file input handlers =====
+    imgInput.addEventListener('change', (e)=>{
+      const f = e.target.files && e.target.files[0];
+      if(f){
+        // If user loaded an image, clear video
+        vidInput.value = '';
+        setPreviewFromFiles(f, null);
+      } else {
+        clearPreview();
+      }
+      updateContentDisplay();
+    });
+
+    vidInput.addEventListener('change', (e)=>{
+      const f = e.target.files && e.target.files[0];
+      if(f){
+        imgInput.value = '';
+        setPreviewFromFiles(null, f);
+      } else {
+        clearPreview();
+      }
+      updateContentDisplay();
+    });
+
+    msgEl.addEventListener('input', updateContentDisplay);
+
+    function updateContentDisplay(){
+      const txt = msgEl.value.trim();
+      displayMsg.textContent = txt || 'No message to display';
+      // If preview exists it is already populated by setPreviewFromFiles
+    }
+
+    // ===== send logic with XHR for progress =====
+    function sendForm(){
+      const textVal = msgEl.value.trim();
+      if(!textVal && !currentImageFile && !currentVideoFile){
+        showToast({title:'Nothing to send', text:'Please enter a message or upload media.', type:'bad'});
+        return;
+      }
+
+      // Build form data
+      const fd = new FormData();
+      fd.append('text', textVal);
+      if(currentImageFile) fd.append('screenshot', currentImageFile);
+      if(currentVideoFile) fd.append('video', currentVideoFile);
+      fd.append('clientTimestamp', new Date().toISOString());
+
+      // debug: show exactly what's being sent
+      try {
+        console.log('DEBUG: fd.text =', fd.get('text'));
+        // list files (if present)
+        if(fd.get('screenshot')) console.log('DEBUG: screenshot file ->', fd.get('screenshot').name, fd.get('screenshot').size);
+        if(fd.get('video')) console.log('DEBUG: video file ->', fd.get('video').name, fd.get('video').size);
+      } catch (e) {
+        console.warn('DEBUG: could not introspect FormData in this browser', e);
+      }
+
+      // If mock toggle is enabled, simulate a backend instead of real network call
+      if(mockToggle.checked){
+        simulateMockResponse(fd).then(handleResponse).catch(err=>{
+          showToast({title:'Mock error', text:err.message, type:'bad'});
+        });
+        return;
+      }
+
+      // Real network upload
+      sendLabel.textContent = 'Analyzing…';
+      sendBtn.disabled = true;
+      resetBtn.disabled = true;
+
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', backendUrl);
+
+      // set a reasonable timeout
+      xhr.timeout = 60 * 1000; // 60s
+      xhr.ontimeout = function(){ 
+        showToast({title:'Timeout', text:'Request took too long', type:'bad'});
+        sendLabel.textContent = 'Send for scoring';
+        sendBtn.disabled = false;
+        resetBtn.disabled = false;
+      };
+
+      xhr.upload.onprogress = function(e){
+        if(e.lengthComputable){
+          const p = Math.round((e.loaded / e.total) * 100);
+          progressBar.style.width = p + '%';
+        }
+      };
+
+      xhr.onreadystatechange = function(){
+        if(xhr.readyState === 4){
+          sendLabel.textContent = 'Send for scoring';
+          sendBtn.disabled = false;
+          resetBtn.disabled = false;
+          try {
+            console.log('DEBUG: XHR status', xhr.status, xhr.statusText);
+            console.log('DEBUG: raw responseText', xhr.responseText);
+            if(xhr.status >= 200 && xhr.status < 300){
+              const json = JSON.parse(xhr.responseText);
+              console.log('DEBUG: parsed response', json);
+              handleResponse(json);
+            } else {
+              // show server error body if present
+              let serverMsg = xhr.responseText ? xhr.responseText : `${xhr.status} ${xhr.statusText}`;
+              showToast({title:'Server error', text:serverMsg, type:'bad'});
+            }
+          } catch(err){
+            showToast({title:'Response error', text: err.message, type:'bad'});
+            console.error('Response parse error', err, xhr.responseText);
+          } finally {
+            // small delay to show progress reached 100%
+            setTimeout(()=> progressBar.style.width = '0%', 600);
+          }
+        }
+      };
+
+      xhr.onerror = function(e){
+        sendLabel.textContent = 'Send for scoring';
+        sendBtn.disabled = false;
+        resetBtn.disabled = false;
+        showToast({title:'Network error', text:'Could not reach backend', type:'bad'});
+        console.error('Network error', e);
+        progressBar.style.width = '0%';
+      };
+
+      xhr.send(fd);
+    }
+
+    function handleResponse(resp){
+      // Expect resp.score number in 0..1
+      let score = null;
+      if (resp && typeof resp.score === 'number') score = resp.score;
+      else {
+        showToast({title:'Invalid response', text:'Backend did not return numeric score', type:'bad'});
+        console.warn('Invalid response object', resp);
+        return;
+      }
+      lastScore = score;
+      lastLabel = resp.label || (score >= threshold ? 'Toxic' : 'Safe');
+      renderResultBadge(score, lastLabel);
+      overlayScore.textContent = 'Score: ' + Math.round(score*100) + '%';
+      updateOverlayState();
+      showToast({title: (score >= threshold ? 'Content flagged' : 'Content safe'), text: score>=threshold ? 'Content blurred for safety' : 'No action required', type: score>=threshold ? 'bad' : 'info'});
+    }
+
+    function updateOverlayState(){
+      if(lastScore !== null && lastScore >= threshold){
+        contentInner.classList.add('blurred');
+        overlay.style.display = 'flex';
+      } else {
+        contentInner.classList.remove('blurred');
+        overlay.style.display = 'none';
+      }
+    }
+
+    // ===== mock backend for testing =====
+    function simulateMockResponse(formData){
+      // This mock returns a score based on presence of certain words or media
+      return new Promise((resolve)=>{
+        // read text
+        let txt = formData.get('text') || '';
+        let base = 0.05;
+        const toxicWords = ['idiot','stupid','hate','kill','slur','nazi','bastard'];
+        const txtLower = txt.toLowerCase();
+        for(const w of toxicWords){
+          if(txtLower.includes(w)) base += 0.18;
+        }
+        if(formData.get('screenshot')) base += 0.12;
+        if(formData.get('video')) base += 0.14;
+        // clamp
+        base = Math.min(0.98, base + Math.random()*0.12);
+        // emulate latency
+        setTimeout(()=> resolve({score: base, label: base >= threshold ? 'toxic' : 'safe', details:{mock:true}}), 800 + Math.random()*700);
+      });
+    }
+
+    // ===== UI actions =====
+    sendBtn.addEventListener('click', sendForm);
+    resetBtn.addEventListener('click', ()=>{
+      msgEl.value = '';
+      imgInput.value = '';
+      vidInput.value = '';
+      clearPreview();
+      lastScore = null; lastLabel = null;
+      resultArea.innerHTML = '';
+      updateOverlayState();
+      updateContentDisplay();
+    });
+
+    requestReviewBtn.addEventListener('click', ()=>{
+      // For demo: show toast saying "review requested"
+      showToast({title:'Review requested', text:'Moderation team will review this content.', type:'info'});
+    });
+
+    removeMediaBtn.addEventListener('click', ()=>{
+      imgInput.value = '';
+      vidInput.value = '';
+      clearPreview();
+      updateContentDisplay();
+      showToast({title:'Media removed', text:'Uploaded media was removed locally', type:'info'});
+    });
+
+    // initial render
+    updateContentDisplay();
+    updateOverlayState();
+
+    // keyboard Shortcuts: Ctrl+Enter to send
+    msgEl.addEventListener('keydown', (ev)=>{
+      if((ev.ctrlKey || ev.metaKey) && ev.key === 'Enter'){
+        ev.preventDefault();
+        sendForm();
+      }
+    });
+
+    // Accessibility: focus outlines
+    document.addEventListener('keydown', function(e){
+      if(e.key === 'Tab') document.body.classList.add('show-focus');
+    });
+
+    // Expose some debugging controls on double-click of title (not required)
+    document.querySelector('header h1').addEventListener('dblclick', ()=> {
+      const newUrl = prompt('Set backend URL', backendUrl);
+      if(newUrl !== null){
+        backendUrl = newUrl.trim() || backendUrl;
+        backendUrlDisplay.textContent = backendUrl;
+      }
+      const newThreshold = prompt('Set threshold (0..1)', threshold);
+      if(newThreshold !== null){
+        const t = parseFloat(newThreshold);
+        if(!isNaN(t) && t >= 0 && t <= 1){
+          threshold = t;
+          thresholdFill.style.width = Math.round(threshold*100) + '%';
+          thresholdPct.textContent = Math.round(threshold*100) + '%';
+          updateOverlayState();
+        } else alert('Threshold must be between 0 and 1');
+      }
+    });
+
+  })();
+</script>
+</body>
+</html>
